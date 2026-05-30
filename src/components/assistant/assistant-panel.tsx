@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAssistantStore } from "@/store/assistant-store";
 import { userMemory } from "@/data/memory";
 import { SubflowPanel } from "./subflow-panel";
+import { useEffect, useState } from "react";
 
 const flows: Record<
   string,
@@ -65,6 +66,39 @@ export function AssistantPanel() {
   const resetFlow = useAssistantStore(
     (state) => state.resetFlow
   );
+
+  // local recommendation state for Follow my schedule
+  const [loadingRec, setLoadingRec] = useState(false);
+  const [recError, setRecError] = useState<string | null>(null);
+  const [recommendation, setRecommendation] = useState<any | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function fetchRecommendation() {
+      if (selectedIntent !== "Follow my schedule") return;
+      setLoadingRec(true);
+      setRecError(null);
+      try {
+        const res = await fetch("/api/assistant/recommendation");
+        if (!res.ok) throw new Error(`status:${res.status}`);
+        const data = await res.json();
+        if (!mounted) return;
+        setRecommendation(data);
+      } catch (err: any) {
+        if (!mounted) return;
+        setRecError(err?.message ?? "Failed to fetch recommendation");
+      } finally {
+        if (mounted) setLoadingRec(false);
+      }
+    }
+
+    fetchRecommendation();
+
+    return () => {
+      mounted = false;
+    };
+  }, [selectedIntent]);
 
   if (!selectedIntent) return null;
 
@@ -134,6 +168,47 @@ export function AssistantPanel() {
             </button>
           ))}
         </div>
+
+        {selectedIntent === "Follow my schedule" && (
+          <div className="mt-6 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5">
+            <p className="text-sm tracking-wide text-emerald-300">RECOMMENDATION</p>
+
+            {loadingRec && <p className="mt-3 text-zinc-300">Loading...</p>}
+            {recError && <p className="mt-3 text-sm text-red-400">{recError}</p>}
+
+            {recommendation && (
+              <>
+                <p className="mt-3 text-zinc-100">{recommendation.message}</p>
+
+                <div className="mt-4">
+                  <p className="text-sm text-zinc-400">Upcoming events</p>
+                  {Array.isArray(recommendation.events) && recommendation.events.length > 0 ? (
+                    <ul className="mt-2 list-inside list-disc text-sm text-zinc-200">
+                      {recommendation.events.map((e: any, i: number) => (
+                        <li key={i}>{e.summary} — {e.start_date_time}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-sm text-zinc-500">No upcoming confirmed events.</p>
+                  )}
+                </div>
+
+                <div className="mt-4">
+                  <p className="text-sm text-zinc-400">Pending tasks</p>
+                  {Array.isArray(recommendation.tasks) && recommendation.tasks.length > 0 ? (
+                    <ul className="mt-2 list-inside list-disc text-sm text-zinc-200">
+                      {recommendation.tasks.map((t: any, i: number) => (
+                        <li key={i}>{t.title ?? JSON.stringify(t)}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-sm text-zinc-500">No pending tasks.</p>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         {selectedIntent === "Help me focus" && (
           <SubflowPanel

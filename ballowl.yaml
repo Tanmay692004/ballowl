@@ -1,0 +1,60 @@
+name: ballowl
+version: 0.1.0
+dsl_version: 3
+backend: http
+
+inputs:
+  BALLOWL_API_BASE:
+    kind: variable
+    default: http://localhost:3000
+    hint: Ball Owl API base URL
+
+base_url: "{{input.BALLOWL_API_BASE}}"
+
+tables:
+  - name: tasks
+    description: Ball Owl tasks
+    request:
+      method: GET
+      path: /api/tools/tasks
+    response:
+      rows_path:
+        - tasks
+    columns:
+      - name: title
+        type: Utf8
+      - name: status
+        type: Utf8
+
+  - name: schedules
+    description: Ball Owl schedules
+    request:
+      method: GET
+      path: /api/tools/schedule
+    response:
+      rows_path:
+        - schedules
+    columns:
+      - name: title
+        type: Utf8
+      - name: day
+        type: Utf8
+
+  - name: preferences
+    description: Ball Owl preferences
+    request:
+      method: GET
+      path: /api/tools/preferences
+    response:
+      rows_path:
+        - preferences
+    columns:
+      - name: key
+        type: Utf8
+      - name: value
+        type: Utf8
+
+test_queries:
+  - SELECT * FROM ballowl.tasks LIMIT 1
+  - SELECT * FROM ballowl.schedules LIMIT 1
+  - SELECT * FROM ballowl.preferences LIMIT 1

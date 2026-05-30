@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "coral-create-source-spec": {
+      "source": "withcoral/skills",
+      "sourceType": "github",
+      "skillPath": "coral-create-source-spec/SKILL.md",
+      "computedHash": "dc2c79a621712de0f0fb0736b74aad1993ed4085cebbae16b170667d2de6bc59"
+    }
+  }
+}
