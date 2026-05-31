@@ -10,3 +10,35 @@ export async function getTasks() {
 
   return data;
 }
+
+export async function createTask(title: string, status: string = "pending") {
+  const { data, error } = await supabase
+    .from("tasks")
+    .insert([{ title, status }])
+    .select();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function updateTask(title: string, status: string) {
+  const { data, error } = await supabase
+    .from("tasks")
+    .update({ status })
+    .eq("title", title)
+    .select();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteTask(title: string) {
+  const { data, error } = await supabase
+    .from("tasks")
+    .delete()
+    .eq("title", title)
+    .select();
+
+  if (error) throw error;
+  return data;
+}

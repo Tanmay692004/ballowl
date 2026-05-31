@@ -33,3 +33,13 @@ export async function createSchedule(
 
   return data;
 }
+
+export async function deleteSchedule(title: string, day?: string) {
+  let query = supabase.from("schedules").delete().eq("title", title);
+  if (day) {
+    query = query.eq("day", day);
+  }
+  const { data, error } = await query.select();
+  if (error) throw error;
+  return data;
+}

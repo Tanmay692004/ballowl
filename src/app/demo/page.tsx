@@ -34,6 +34,12 @@ type RecommendationResponse = {
   githubAvailable?: boolean;
 };
 
+type AIRecommendationResponse = {
+  recommendation: string;
+  reasoning: string;
+  nextAction: string;
+};
+
 function formatDateTime(value?: string) {
   if (!value) return "Unknown time";
   const date = new Date(value);
@@ -58,6 +64,22 @@ function formatGithubTime(value?: string) {
     hour: "numeric",
     minute: "2-digit",
   }).format(date);
+}
+
+function formatGithubEventText(event: { type?: string }) {
+  switch (event.type) {
+    case "PushEvent":
+      return "Pushed to";
+    case "PullRequestEvent":
+      return "Opened PR in";
+    case "WatchEvent":
+      return "Starred";
+    case "CreateEvent":
+      return "Created repository";
+    default:
+      const action = event.type ? event.type.replace(/Event$/, "") : "Activity";
+      return `${action} in`;
+  }
 }
 
 function StatPill({ label, value }: { label: string; value: string }) {
@@ -95,6 +117,9 @@ export default function DemoPage() {
   const [data, setData] = useState<RecommendationResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [aiData, setAiData] = useState<AIRecommendationResponse | null>(null);
+  const [aiLoading, setAiLoading] = useState(true);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -129,6 +154,40 @@ export default function DemoPage() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadAiRecommendation() {
+      try {
+        setAiLoading(true);
+        setAiError(null);
+
+        const response = await fetch("/api/assistant/ai-recommendation", {
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to load AI recommendation (${response.status})`);
+        }
+
+        const result = (await response.json()) as AIRecommendationResponse;
+        if (active) setAiData(result);
+      } catch (fetchError) {
+        if (active) {
+          setAiError(fetchError instanceof Error ? fetchError.message : "Unable to load AI recommendation");
+        }
+      } finally {
+        if (active) setAiLoading(false);
+      }
+    }
+
+    loadAiRecommendation();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const pendingTasks = data?.pendingTasks ?? 0;
   const upcomingEvents = data?.events?.length ?? 0;
   const githubActivityToday = data?.githubAvailable
@@ -146,6 +205,9 @@ export default function DemoPage() {
   const githubContextLine = data?.githubAvailable
     ? `GitHub is ${githubActivityToday.toLowerCase()}`
     : "GitHub context is unavailable";
+  const aiRecommendation = aiData?.recommendation ?? "Start your next pending task.";
+  const aiReasoning = aiData?.reasoning ?? "AI temporarily unavailable.";
+  const aiNextAction = aiData?.nextAction ?? "Open the first pending task.";
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#07111f] text-white">
@@ -222,6 +284,37 @@ export default function DemoPage() {
               transition={{ duration: 0.5, delay: 0.05 }}
               className="space-y-4"
             >
+              <InfoCard title="AI Recommendation">
+                <div className="space-y-4">
+                  {aiLoading ? (
+                    <p className="text-sm text-slate-400">Loading AI recommendation...</p>
+                  ) : aiError ? (
+                    <div className="space-y-3">
+                      <p className="text-sm text-rose-300">{aiError}</p>
+                      <div className="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
+                        <div className="text-xs uppercase tracking-[0.22em] text-slate-500">Fallback recommendation</div>
+                        <p className="mt-2 text-lg font-medium leading-tight text-slate-50">Start your next pending task.</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
+                        <div className="text-xs uppercase tracking-[0.22em] text-slate-500">Recommendation</div>
+                        <p className="mt-2 text-lg font-medium leading-tight text-slate-50">{aiRecommendation}</p>
+                      </div>
+                      <div className="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
+                        <div className="text-xs uppercase tracking-[0.22em] text-slate-500">Why</div>
+                        <p className="mt-2 text-sm leading-7 text-slate-200">{aiReasoning}</p>
+                      </div>
+                      <div className="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
+                        <div className="text-xs uppercase tracking-[0.22em] text-slate-500">Suggested Next Action</div>
+                        <p className="mt-2 text-sm leading-7 text-slate-200">{aiNextAction}</p>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </InfoCard>
+
               <InfoCard title="Recommended Next Action" subtitle="This is generated live from Coral-backed data.">
                 <div className="space-y-3">
                   <p className="text-2xl font-medium leading-tight text-slate-50">
@@ -256,7 +349,7 @@ export default function DemoPage() {
           <section className="grid gap-5 lg:grid-cols-3">
             <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.08 }}>
               <InfoCard title="Pending Tasks" subtitle="Live from ballowl.tasks">
-                <div className="space-y-3 text-sm text-slate-200">
+                <div className="space-y-3 text-sm text-slate-200 max-h-[160px] overflow-y-auto pr-2 custom-scrollbar">
                   {data?.tasks?.length ? (
                     data.tasks.map((task, index) => (
                       <div key={`${task.title ?? "task"}-${index}`} className="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
@@ -273,7 +366,7 @@ export default function DemoPage() {
 
             <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.1 }}>
               <InfoCard title="Upcoming Events" subtitle="Live from Google Calendar via Coral">
-                <div className="space-y-3 text-sm text-slate-200">
+                <div className="space-y-3 text-sm text-slate-200 max-h-[160px] overflow-y-auto pr-2 custom-scrollbar">
                   {data?.events?.length ? (
                     data.events.map((event, index) => (
                       <div key={`${event.summary ?? "event"}-${index}`} className="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
@@ -290,24 +383,42 @@ export default function DemoPage() {
 
             {githubSectionVisible ? (
               <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.12 }}>
-                <InfoCard title="GitHub Activity" subtitle="Authenticated GitHub data via Coral">
-                  <div className="space-y-3 text-sm text-slate-200">
+                <InfoCard title="Your Recent GitHub Activity" subtitle="Authenticated GitHub data via Coral">
+                  <div className="space-y-3 text-sm text-slate-200 max-h-[160px] overflow-y-auto pr-2 custom-scrollbar">
                     {data?.githubEvents?.length ? (
-                      data.githubEvents.map((event, index) => (
-                        <div key={`${event.id ?? index}`} className="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
-                          <div className="font-medium text-slate-50">{event.type ?? "Unknown event"}</div>
-                          <div className="mt-1 text-slate-400">{event.repo__name ?? "Unknown repository"}</div>
-                          <div className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">{formatGithubTime(event.created_at)}</div>
-                        </div>
-                      ))
+                      data.githubEvents.map((event, index) => {
+                        const repoBaseName = event.repo__name ? event.repo__name.split("/")[1] || event.repo__name : "repository";
+                        return (
+                          <div key={`${event.id ?? index}`} className="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
+                            <div className="font-medium text-slate-50">
+                              {formatGithubEventText(event)}{" "}
+                              {event.repo__name ? (
+                                <a href={`https://github.com/${event.repo__name}`} target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 hover:underline">
+                                  {repoBaseName}
+                                </a>
+                              ) : "repository"}
+                            </div>
+                            <div className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">{formatGithubTime(event.created_at)}</div>
+                          </div>
+                        );
+                      })
                     ) : data?.githubRepositories?.length ? (
-                      data.githubRepositories.map((repo, index) => (
-                        <div key={`${repo.full_name ?? repo.html_url ?? index}`} className="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
-                          <div className="font-medium text-slate-50">{repo.full_name ?? "Unknown repository"}</div>
-                          <div className="mt-1 text-slate-400">{repo.owner__login ?? "Unknown owner"}</div>
-                          <div className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">{formatGithubTime(repo.updated_at ?? repo.pushed_at)}</div>
-                        </div>
-                      ))
+                      data.githubRepositories.map((repo, index) => {
+                        const repoBaseName = repo.full_name ? repo.full_name.split("/")[1] || repo.full_name : "repository";
+                        return (
+                          <div key={`${repo.full_name ?? repo.html_url ?? index}`} className="rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
+                            <div className="font-medium text-slate-50">
+                              Updated repository{" "}
+                              {repo.full_name ? (
+                                <a href={`https://github.com/${repo.full_name}`} target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 hover:underline">
+                                  {repoBaseName}
+                                </a>
+                              ) : "repository"}
+                            </div>
+                            <div className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">{formatGithubTime(repo.updated_at ?? repo.pushed_at)}</div>
+                          </div>
+                        );
+                      })
                     ) : (
                       <p className="text-slate-400">No recent GitHub activity found.</p>
                     )}
