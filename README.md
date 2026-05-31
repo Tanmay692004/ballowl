@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ball Owl — Personal AI Butler (Coral Hackathon)
 
-## Getting Started
+Ball Owl is a personal AI butler that recommends what the user should do next by combining calendar, tasks, preferences, and developer activity using Coral as the integration layer.
 
-First, run the development server:
+Key demo points
+- Coral-powered data sources: `google_calendar`, `github`, and a custom `ballowl` source (schedules, tasks, preferences).
+- Deterministic recommendation engine (no LLM required) using live Coral SQL queries.
+- Lightweight Next.js frontend demonstrating the "Follow my schedule" flow with real recommendations.
 
+Quick start
+1. Start the dev server:
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
+2. Ensure Coral is installed and authenticated locally.
+3. Run example Coral queries:
+```bash
+coral sql --format json "SELECT * FROM ballowl.tasks"
+coral sql --format json "SELECT * FROM google_calendar.events LIMIT 5"
+coral sql --format json "SELECT * FROM github.events LIMIT 10"
+```
+4. Open the app and select the "Follow my schedule" intent to see recommendations.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Why this wins the hackathon
+- Demonstrates Coral's SQL interface and multi-source reasoning with a custom source.
+- Uses live data (calendar + GitHub + Supabase) to produce actionable recommendations.
+- Easy demo path for judges: show Coral queries → show app recommending actions.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Files of interest
+- `src/app/api/assistant/recommendation/route.ts` — Coral queries + recommendation logic
+- `src/components/assistant/assistant-panel.tsx` — UI wiring for the follow-schedule flow
+- `src/lib/coral.ts` — helper that runs `coral.exe sql --format json`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Contact / Notes
+For the demo, have Coral installed locally and the configured sources available. The repo uses `coral.exe` on Windows; adjust commands for other platforms.

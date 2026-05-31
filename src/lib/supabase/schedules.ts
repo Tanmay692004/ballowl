@@ -3,8 +3,8 @@ import { supabase } from "./client";
 export async function getSchedules() {
   const { data, error } = await supabase
     .from("schedules")
-    .select("*")
-    .order("created_at", { ascending: true });
+    .select("title, day")
+    .order("day", { ascending: true });
 
   if (error) {
     throw error;

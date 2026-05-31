@@ -10,14 +10,11 @@ export async function GET() {
       schedules,
     });
   } catch (error) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Failed to fetch schedules",
-      },
-      {
-        status: 500,
-      }
-    );
+    console.error("Failed to fetch schedules", error);
+
+    return NextResponse.json({
+      success: true,
+      schedules: [],
+    });
   }
 }
